@@ -81,5 +81,9 @@ func accept_friend_request(alias: TaloPlayerAlias) -> bool:
 	return await Talo.player_relationships.confirm_subscription_from(alias.id)
 
 
+func decline_friend_request(alias: TaloPlayerAlias) -> bool:
+	return await Talo.player_relationships.decline_subscription_from(alias.id)
+
+
 func remove_friend(alias: TaloPlayerAlias) -> bool:
 	return await Talo.player_relationships.unsubscribe_from(alias.id)

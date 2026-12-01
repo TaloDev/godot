@@ -113,6 +113,7 @@ func refresh_friends_list(
 func refresh_pending_requests_list(
 	pending_requests: Array[TaloPlayerAlias],
 	approve_callback: Callable,
+	decline_callback: Callable,
 ) -> void:
 	_clear_container(_pending_requests_list)
 
@@ -132,6 +133,14 @@ func refresh_pending_requests_list(
 				approve_callback.call(request),
 		)
 		container.add_child(approve_button)
+
+		var decline_button := Button.new()
+		decline_button.text = "Decline"
+		decline_button.pressed.connect(
+			func():
+				decline_callback.call(request),
+		)
+		container.add_child(decline_button)
 
 		_pending_requests_list.add_child(container)
 
