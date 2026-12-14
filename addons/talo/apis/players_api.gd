@@ -242,12 +242,12 @@ func identify_offline(service: String, identifier: String) -> TaloPlayerAlias:
 
 
 ## Search for players by IDs, prop values and alias identifiers.
-func search(query: String, page: int = 0) -> SearchPage:
+##
+## A search returns at most 25 players, the most recently seen first.
+## Returns null when the search fails.
+func search(query: String) -> SearchPage:
 	var encoded_query := query.strip_edges().uri_encode()
-	var res := await client.make_request(
-		HTTPClient.METHOD_GET,
-		"/search?query=%s&page=%s" % [encoded_query, page],
-	)
+	var res := await client.make_request(HTTPClient.METHOD_GET, "/search?query=%s" % encoded_query)
 	match res.status:
 		200:
 			var players: Array[TaloPlayer] = []
@@ -295,6 +295,7 @@ func _on_connection_restored():
 
 class SearchPage:
 	var players: Array[TaloPlayer]
+	## The number of players the server counted for this search.
 	var count: int
 	var items_per_page: int
 	var is_last_page: bool
