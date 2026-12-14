@@ -64,6 +64,9 @@ func _connect_signals() -> void:
 	Talo.player_relationships.relationship_request_cancelled.connect(
 		_on_relationship_request_cancelled
 	)
+	Talo.player_relationships.relationship_request_declined.connect(
+		_on_relationship_request_declined
+	)
 	Talo.player_relationships.relationship_confirmed.connect(_on_relationship_confirmed)
 	Talo.player_relationships.relationship_ended.connect(_on_relationship_ended)
 
@@ -104,6 +107,7 @@ func _on_pending_requests_updated() -> void:
 	_ui_manager.refresh_pending_requests_list(
 		_subscriptions_manager.get_pending_requests(),
 		_on_approve_request,
+		_on_decline_request,
 	)
 	_on_players_updated()
 
@@ -153,6 +157,14 @@ func _on_relationship_request_cancelled(_player_alias: TaloPlayerAlias) -> void:
 	# (incoming if they cancelled their request to the player,
 	# outgoing if the player cancelled theirs)
 	await _subscriptions_manager.load_pending_requests()
+	await _subscriptions_manager.load_outgoing_requests()
+
+
+func _on_relationship_request_declined(player_alias: TaloPlayerAlias) -> void:
+	_ui_manager.add_feed_message(
+		"%s declined your friend request" % player_alias.identifier,
+		Color.GRAY,
+	)
 	await _subscriptions_manager.load_outgoing_requests()
 
 
@@ -224,6 +236,23 @@ func _on_approve_request(requester: TaloPlayerAlias) -> void:
 		await _refresh_all_data()
 	else:
 		_ui_manager.add_feed_message("Failed to accept friend request", Color.RED)
+
+
+func _on_decline_request(requester: TaloPlayerAlias) -> void:
+	_ui_manager.add_feed_message(
+		"Declining friend request from %s..." % requester.identifier,
+		Color.CYAN,
+	)
+	var success := await _subscriptions_manager.decline_friend_request(requester)
+
+	if success:
+		_ui_manager.add_feed_message(
+			"Declined friend request from %s" % requester.identifier,
+			Color.GRAY,
+		)
+		await _refresh_all_data()
+	else:
+		_ui_manager.add_feed_message("Failed to decline friend request", Color.RED)
 
 
 func _on_cancel_request(player: TaloPlayerAlias) -> void:

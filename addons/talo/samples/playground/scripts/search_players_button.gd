@@ -4,7 +4,7 @@ extends Button
 
 
 func _on_pressed() -> void:
-	var query = line_edit.text.strip_edges()
+	var query := line_edit.text.strip_edges()
 	if query.is_empty():
 		%ResponseLabel.text = (
 			"Please enter a query e.g. a player ID, alias identifier or prop value"
@@ -13,12 +13,21 @@ func _on_pressed() -> void:
 
 	%ResponseLabel.text = "Searching for: %s..." % [query]
 	var search_page := await Talo.players.search(query)
-	if search_page.count == 0:
+	if search_page == null:
+		%ResponseLabel.text = "Search failed for: %s" % [query]
+		return
+
+	if search_page.players.is_empty():
 		%ResponseLabel.text = "No players found"
 		return
 
-	var identifiers = []
+	var identifiers: Array[String] = []
 	for player in search_page.players:
-		identifiers.append(player.get_alias().identifier)
+		var alias := player.get_alias()
+		identifiers.append(alias.identifier if alias != null else player.id)
 
-	%ResponseLabel.text = "Found %s results: %s" % [search_page.count, ", ".join(identifiers)]
+	var summary := "Showing %s players: %s" % [search_page.players.size(), ", ".join(identifiers)]
+	if not search_page.is_last_page:
+		summary += " (more matches exist)"
+
+	%ResponseLabel.text = summary

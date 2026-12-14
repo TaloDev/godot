@@ -13,6 +13,9 @@ signal relationship_request_received(player_alias: TaloPlayerAlias)
 ## Emitted when a relationship request is cancelled (from either side).
 signal relationship_request_cancelled(player_alias: TaloPlayerAlias)
 
+## Emitted when another player declines the current player's relationship request.
+signal relationship_request_declined(player_alias: TaloPlayerAlias)
+
 ## Emitted when a relationship is confirmed (from either side).
 signal relationship_confirmed(player_alias: TaloPlayerAlias)
 
@@ -41,26 +44,28 @@ func _on_message_received(res: String, data: Dictionary) -> void:
 			relationship_request_received.emit(subscription.subscriber)
 		"v1.player-relationships.subscription-confirmed":
 			var subscription := TaloPlayerAliasSubscription.new(data.subscription)
-			# emit who the other alias is
-			var other_alias := (
-				subscription.subscriber
-				if (subscription.subscriber.player.id != Talo.current_player.id)
-				else subscription.subscribed_to
-			)
-			relationship_confirmed.emit(other_alias)
+			relationship_confirmed.emit(_get_other_alias(subscription))
+		"v1.player-relationships.subscription-declined":
+			var subscription := TaloPlayerAliasSubscription.new(data.subscription)
+			relationship_request_declined.emit(_get_other_alias(subscription))
 		"v1.player-relationships.subscription-deleted":
 			var subscription := TaloPlayerAliasSubscription.new(data.subscription)
-			var other_alias := (
-				subscription.subscriber
-				if (subscription.subscriber.player.id != Talo.current_player.id)
-				else subscription.subscribed_to
-			)
+			var other_alias := _get_other_alias(subscription)
 			if subscription.confirmed:
 				# confirmed subscription deleted = relationship ended
 				relationship_ended.emit(other_alias)
 			else:
 				# unconfirmed subscription deleted = request cancelled
 				relationship_request_cancelled.emit(other_alias)
+
+
+# the alias on the other side of the subscription from the current player
+func _get_other_alias(subscription: TaloPlayerAliasSubscription) -> TaloPlayerAlias:
+	return (
+		subscription.subscriber
+		if (subscription.subscriber.player.id != Talo.current_player.id)
+		else subscription.subscribed_to
+	)
 
 
 ## Broadcast a message to all confirmed subscribers.
@@ -218,6 +223,25 @@ func confirm_subscription_from(player_alias_id: int) -> bool:
 	var subscription: TaloPlayerAliasSubscription = page.subscriptions[0]
 	var confirmed := await confirm_subscription_by_id(subscription.id)
 	return confirmed != null
+
+
+## Decline a subscription request by player alias ID. The player who sent the request is notified.
+func decline_subscription_from(player_alias_id: int) -> bool:
+	if Talo.identity_check() != OK:
+		return false
+
+	var options := GetSubscribersOptions.new()
+	options.confirmed = ConfirmedFilter.UNCONFIRMED
+	options.alias_id = player_alias_id
+	var page := await get_subscribers(options)
+
+	if not page or page.subscriptions.is_empty():
+		push_error("No pending request from alias ID %s" % player_alias_id)
+		return false
+
+	var subscription: TaloPlayerAliasSubscription = page.subscriptions[0]
+	await revoke_subscription(subscription.id)
+	return true
 
 
 ## Check if the current player has a subscription to a player. Optionally check if the subscription

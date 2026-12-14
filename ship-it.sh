@@ -2,6 +2,8 @@
 
 set -e
 
+git pull --rebase
+
 PLUGIN_CFG="addons/talo/plugin.cfg"
 BUMP_TYPE=$1
 
